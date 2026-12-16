@@ -2,9 +2,10 @@
 name: craft-libs-app
 description: >-
   Scaffold and build native macOS desktop apps on storytold/craft-libs (Cargo workspace
-  patches, ShellApp/AppShell lifecycle, theming, layout, and craft-layers). Use when
-  creating a craft-libs Cargo.toml, wiring ShellApp or AppShell, fixing craft-ui
-  theme/resize/panel layout bugs, or implementing craft-layers LayerTree.
+  patches, ShellApp/AppShell lifecycle, theming, SplitArea/DockGroup docking, multi-pass
+  ID-clash prevention, and craft-layers). Use when creating a craft-libs Cargo.toml,
+  wiring ShellApp/AppShell/SplitArea/DockGroup, fixing craft-ui theme/resize/panel
+  layout or widget-ID-clash bugs, or implementing craft-layers LayerTree.
 ---
 
 # Building Desktop Apps with `storytold/craft-libs`
@@ -91,11 +92,23 @@ env.mode = craft_theme::Mode::Dark.into();
 ## 3. Layout & Multi-Pass Gotchas with `AppShell`
 
 1. **`AppShell` owns the root window**: An external `egui::Panel::right` placed outside `AppShell::show` gets painted over by `AppShell` (and `Panel::right(...).show(ui, ...)` shrinks `ctx.available_rect()`, not `ui.available_rect_before_wrap()`).
-2. **Two-pass layout on window resize**: `AppShell::body` runs a measuring pass (`measure::active`) followed by a paint pass in the same frame during resize. Raw `egui` containers (`egui::Panel`, `egui::Grid`, `egui::ScrollArea`) inside `AppShell::body` register their IDs twice in one frame and flash red debug *"Widget ID clash"* overlays in dev builds.
+2. **Multi-pass layout on steady frames & window/splitter resize**: `AppShell::body`, `SplitArea`, and `DockGroup` run a measuring pass followed by a paint pass inside the same frame (especially during window or divider resize). Raw `egui` widgets (`egui::Panel`, `egui::Grid`, `egui::ScrollArea`, `egui::Label`, `egui::Button`) placed inside `AppShell::body` or a `DockGroup` body register the same widget ID twice in one frame and flash red debug *"Second use of widget ID"* overlays in dev builds.
 3. **Clean solutions**:
-   - **Production apps**: Use `craft-ui-panels`'s native `DockArea` / `craft-ui-widgets` inside `AppShell::body` (or `AppShell::end(Slot, ...)`).
-   - **Prototypes mixing raw `egui` sidebars**: Split `ui.available_rect_before_wrap()` manually inside `AppShell::body` with `UiBuilder::new().max_rect(...)` and pass a per-pass `id_salt` (incremented when `ctx.cumulative_frame_nr()` repeats in the same frame) to the raw `egui` sub-area.
-4. **egui 0.37 renames**: `egui::SidePanel` is now `egui::Panel::right(...)` / `egui::Panel::left(...)` with `.default_size()` / `.min_size()` and `.show(ui, ...)`.
+   - **Production apps**: Prefer `craft-ui` native widgets and `craft-ui::docking::{SplitArea, DockGroup}` inside `AppShell::body` (or `AppShell::end(Slot, ...)`).
+   - **Mixing raw `egui` widgets inside `DockGroup` bodies**: Track a **per-pane** `(last_frame_nr, pass_in_frame)` counter incremented *inside each `DockGroup` body closure* (not once per `ShellApp::ui()`), and wrap the raw `egui` subtree in `ui.push_id(("pane", pane, pass), |ui| ...)`. Pass `0` stays identical across frames (preserving scroll position, text focus, and clicks) while pass `1` inside the same frame gets a distinct ID, eliminating all resize/measure ID clashes:
+     ```rust
+     fn next_pane_pass(&mut self, ctx: &egui::Context, pane: DockPane) -> u32 {
+         let frame_nr = ctx.cumulative_frame_nr();
+         let entry = self.pane_passes.entry(pane).or_insert((u64::MAX, 0));
+         if entry.0 == frame_nr { entry.1 += 1; } else { *entry = (frame_nr, 0); }
+         entry.1
+     }
+     ```
+4. **Docking with `SplitArea` + `DockGroup` (`craft-ui-panels`, re-exported by `craft-ui`)**:
+   - Build a `craft_behavior::dock::Layout<Pane>` tree with `Node::split(Axis, SplitSize, first, second)` and `Node::tabs(vec![...], 0)`.
+   - Pass `Bind::bound(&mut layout_copy)` and a `dock_revision: u128` to `SplitArea::new("Dock", bind, FrameRules::new(&limits), revision).show(ui, |ui, body| { ... })`. Whenever `layout_copy != self.dock_layout`, store it and increment `dock_revision`. Handle double-click divider reset via `area.output.reset.is_some()`.
+   - Inside `body.group_frames::<Pane>()`, render each group with `DockGroup::new(anchor, Titles::from_content(titles), active.key()).show_at(ui, rect, |ui, _| { ... })` and read tab clicks from `out.output.picked: Option<PanelKey>`.
+5. **egui 0.37 renames**: `egui::SidePanel` is now `egui::Panel::right(...)` / `egui::Panel::left(...)` with `.default_size()` / `.min_size()` and `.show(ui, ...)`.
 
 ## 4. Integrating `craft-layers` (`LayersPanel`)
 
