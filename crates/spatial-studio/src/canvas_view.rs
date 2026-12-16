@@ -136,7 +136,7 @@ pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut Can
             ));
 
             // Title block in bottom-right of schematic sheet
-            let tb_min = doc_to_screen(&view, circuit.sheet_width - 330.0, circuit.sheet_height - 54.0);
+            let tb_min = doc_to_screen(&view, circuit.sheet_width - 370.0, circuit.sheet_height - 64.0);
             let tb_max = doc_to_screen(&view, circuit.sheet_width - 12.0, circuit.sheet_height - 12.0);
             let tb_rect = Rect::from_min_max(tb_min, tb_max);
             shapes.push(Shape::rect_stroke(
@@ -147,18 +147,18 @@ pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut Can
             ));
             shapes.push(text_shape(
                 ui,
-                Pos2::new(tb_min.x + 8.0 * zoom.clamp(0.6, 1.4), tb_min.y + 8.0 * zoom.clamp(0.6, 1.4)),
+                Pos2::new(tb_min.x + 8.0 * zoom.clamp(0.6, 1.4), tb_min.y + 6.0 * zoom.clamp(0.6, 1.4)),
                 Align2::LEFT_TOP,
                 &circuit.name,
-                FontId::monospace((11.5 * zoom).clamp(7.5, 16.0)),
+                FontId::monospace((11.0 * zoom).clamp(7.5, 16.0)),
                 Color32::from_rgb(198, 212, 232),
             ));
             shapes.push(text_shape(
                 ui,
-                Pos2::new(tb_min.x + 8.0 * zoom.clamp(0.6, 1.4), tb_max.y - 8.0 * zoom.clamp(0.6, 1.4)),
+                Pos2::new(tb_min.x + 8.0 * zoom.clamp(0.6, 1.4), tb_max.y - 6.0 * zoom.clamp(0.6, 1.4)),
                 Align2::LEFT_BOTTOM,
-                "SHEET 1/1  |  EURORACK +/-12V  |  PROTOTYPE 1",
-                FontId::monospace((9.0 * zoom).clamp(6.5, 13.0)),
+                "SHEET 1/1 | EURORACK +/-12V | PROTOTYPE 1",
+                FontId::monospace((8.5 * zoom).clamp(6.0, 12.0)),
                 Color32::from_rgb(122, 138, 165),
             ));
 

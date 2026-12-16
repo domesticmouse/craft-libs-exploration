@@ -17,7 +17,7 @@ use craft_ui::runtime::windows::WindowHost;
 use craft_ui::shell::AppShell;
 use craft_ui::shell::app::{AppSpec, ShellApp};
 use craft_ui::shell::embed::CloseDecision;
-use egui::{Color32, Context, Panel, RichText, Ui};
+use egui::{Color32, Context, RichText, Stroke, Ui, UiBuilder};
 use inspector::{InspectorState, show_inspector_panel};
 use std::net::TcpListener;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -34,6 +34,9 @@ struct SpatialStudioApp {
     control_server: Option<Listening>,
     control_addr: Option<String>,
     last_cli_event: String,
+    sidebar_width: f32,
+    last_frame_nr: u64,
+    pass_in_frame: u8,
 }
 
 impl SpatialStudioApp {
@@ -87,6 +90,9 @@ impl SpatialStudioApp {
             control_server,
             control_addr,
             last_cli_event,
+            sidebar_width: 330.0,
+            last_frame_nr: u64::MAX,
+            pass_in_frame: 0,
         }
     }
 }
@@ -127,28 +133,56 @@ impl ShellApp for SpatialStudioApp {
     }
 
     fn ui(&mut self, ui: &mut Ui) {
-        let full = ui.max_rect();
-        let side = Panel::right("spatial_inspector_panel")
-            .resizable(true)
-            .default_size(330.0)
-            .min_size(250.0)
-            .show(ui, |ui| {
-                show_inspector_panel(ui, &mut self.circuit, &mut self.inspector);
-            });
+        let frame_nr = ui.ctx().cumulative_frame_nr();
+        if frame_nr != self.last_frame_nr {
+            self.last_frame_nr = frame_nr;
+            self.pass_in_frame = 0;
+        } else {
+            self.pass_in_frame = self.pass_in_frame.saturating_add(1);
+        }
 
-        let main_rect = egui::Rect::from_min_max(
-            full.min,
-            egui::Pos2::new(side.response.rect.left().max(full.min.x + 200.0), full.max.y),
-        );
         AppShell::new(WindowKey::main())
             .options_bar(true, |_| None, |ui, _, app: &mut SpatialStudioApp| {
                 show_options_bar(ui, app);
             })
             .body_label("Spatial Schematic Canvas")
             .body(|ui, _, app: &mut SpatialStudioApp| {
-                show_schematic_canvas(ui, &mut app.circuit, &mut app.canvas);
+                let avail = ui.available_rect_before_wrap();
+                let side_w = app.sidebar_width.clamp(240.0, (avail.width() * 0.45).max(240.0));
+                let split_x = (avail.max.x - side_w).max(avail.min.x + 200.0);
+
+                let canvas_rect = egui::Rect::from_min_max(
+                    avail.min,
+                    egui::Pos2::new(split_x, avail.max.y),
+                );
+                let side_rect = egui::Rect::from_min_max(
+                    egui::Pos2::new(split_x, avail.min.y),
+                    avail.max,
+                );
+
+                // Left: craft-ui-canvas Schematic
+                ui.scope_builder(UiBuilder::new().max_rect(canvas_rect), |ui| {
+                    show_schematic_canvas(ui, &mut app.circuit, &mut app.canvas);
+                });
+
+                // Right: Inspector / Layers / ERC / Review / .net sidebar
+                let painter = ui.painter();
+                painter.rect_filled(side_rect, 0.0, Color32::from_rgb(24, 27, 33));
+                painter.line_segment(
+                    [side_rect.left_top(), side_rect.left_bottom()],
+                    Stroke::new(1.0, Color32::from_rgb(56, 63, 76)),
+                );
+                let inner_side = side_rect.shrink2(egui::vec2(10.0, 8.0));
+                ui.scope_builder(
+                    UiBuilder::new()
+                        .max_rect(inner_side)
+                        .id_salt(("sidebar", app.pass_in_frame)),
+                    |ui| {
+                        show_inspector_panel(ui, &mut app.circuit, &mut app.inspector);
+                    },
+                );
             })
-            .show_at(ui, main_rect, self);
+            .show(ui, self);
     }
 }
 
