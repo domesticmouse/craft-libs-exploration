@@ -135,6 +135,7 @@ impl ShellApp for SpatialStudioApp {
                 show_inspector_panel(ui, &mut self.circuit, &mut self.inspector);
             });
 
+        let main_rect = ui.available_rect_before_wrap();
         AppShell::new(WindowKey::main())
             .options_bar(true, |_| None, |ui, _, app: &mut SpatialStudioApp| {
                 show_options_bar(ui, app);
@@ -143,7 +144,7 @@ impl ShellApp for SpatialStudioApp {
             .body(|ui, _, app: &mut SpatialStudioApp| {
                 show_schematic_canvas(ui, &mut app.circuit, &mut app.canvas);
             })
-            .show(ui, self);
+            .show_at(ui, main_rect, self);
     }
 }
 
