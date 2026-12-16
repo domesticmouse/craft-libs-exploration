@@ -1,13 +1,13 @@
 use circuit_core::model::{
     Circuit, ErcSeverity, LayerId, PinSide, SchematicLabelKind, SymbolKind, Unit,
 };
-use craft_behavior::kurbo::{Point, Size};
 use craft_behavior::CanvasView;
+use craft_behavior::kurbo::{Point, Size};
 use craft_review::comments::ThreadId;
 use craft_review::ui::{CommentPin, CommentPins};
 use craft_ui::canvas::{Canvas, NavigationOptions, ViewRequest, ViewTarget, canvas_space};
 use craft_ui::contract::{Bind, ShowContainer as _};
-use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
+use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, Vec2};
 
 /// Active drag target on the Schematic canvas.
 #[derive(Clone, Debug, PartialEq)]
@@ -65,6 +65,19 @@ fn snap(v: f32, enabled: bool) -> f32 {
     }
 }
 
+fn text_shape(
+    ui: &Ui,
+    pos: Pos2,
+    anchor: Align2,
+    text: impl Into<String>,
+    font_id: FontId,
+    color: Color32,
+) -> Shape {
+    let galley = ui.fonts_mut(|f| f.layout_no_wrap(text.into(), font_id, color));
+    let rect = anchor.anchor_size(pos, galley.size());
+    Shape::galley(rect.min, galley, color)
+}
+
 /// Render the interactive `craft-ui-canvas` Schematic and `craft-review` CommentPins.
 pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut CanvasState) {
     let doc_size = Size::new(f64::from(circuit.sheet_width), f64::from(circuit.sheet_height));
@@ -99,37 +112,73 @@ pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut Can
                 return;
             }
 
-            // Allocate interactive layer over the canvas for hit-testing symbols, labels, wires, and Shift/Space-pan.
+            // Allocate interactive layer over the canvas for hit-testing symbols, labels, wires, and panning.
             let response = ui.allocate_rect(canvas_rect, Sense::click_and_drag());
-            let painter = ui.painter_at(canvas_rect);
 
-            // 1. Sheet background + subtle grid
+            // Collect all schematic vector shapes and submit via `space.paint_picture(...)` so `Canvas`
+            // draws them in its picture slot ABOVE its background surface and UNDERNEATH `CommentPins`.
+            let mut shapes: Vec<Shape> = Vec::with_capacity(512);
+
+            // 1. Schematic sheet background, border, and dot/line grid
             let sheet_min = doc_to_screen(&view, 0.0, 0.0);
             let sheet_max = doc_to_screen(&view, circuit.sheet_width, circuit.sheet_height);
             let sheet_rect = Rect::from_min_max(sheet_min, sheet_max);
-            painter.rect_filled(sheet_rect, CornerRadius::same(4), Color32::from_rgb(20, 23, 29));
-            painter.rect_stroke(
+            shapes.push(Shape::rect_filled(
                 sheet_rect,
                 CornerRadius::same(4),
-                Stroke::new(1.5, Color32::from_rgb(60, 68, 82)),
+                Color32::from_rgb(20, 24, 31),
+            ));
+            shapes.push(Shape::rect_stroke(
+                sheet_rect,
+                CornerRadius::same(4),
+                Stroke::new(1.5, Color32::from_rgb(74, 86, 108)),
                 StrokeKind::Outside,
-            );
+            ));
 
-            if show_grid && zoom >= 0.45 {
+            // Title block in bottom-right of schematic sheet
+            let tb_min = doc_to_screen(&view, circuit.sheet_width - 330.0, circuit.sheet_height - 54.0);
+            let tb_max = doc_to_screen(&view, circuit.sheet_width - 12.0, circuit.sheet_height - 12.0);
+            let tb_rect = Rect::from_min_max(tb_min, tb_max);
+            shapes.push(Shape::rect_stroke(
+                tb_rect,
+                CornerRadius::ZERO,
+                Stroke::new(1.0, Color32::from_rgb(80, 94, 118)),
+                StrokeKind::Inside,
+            ));
+            shapes.push(text_shape(
+                ui,
+                Pos2::new(tb_min.x + 8.0 * zoom.clamp(0.6, 1.4), tb_min.y + 8.0 * zoom.clamp(0.6, 1.4)),
+                Align2::LEFT_TOP,
+                &circuit.name,
+                FontId::monospace((11.5 * zoom).clamp(7.5, 16.0)),
+                Color32::from_rgb(198, 212, 232),
+            ));
+            shapes.push(text_shape(
+                ui,
+                Pos2::new(tb_min.x + 8.0 * zoom.clamp(0.6, 1.4), tb_max.y - 8.0 * zoom.clamp(0.6, 1.4)),
+                Align2::LEFT_BOTTOM,
+                "SHEET 1/1  |  EURORACK +/-12V  |  PROTOTYPE 1",
+                FontId::monospace((9.0 * zoom).clamp(6.5, 13.0)),
+                Color32::from_rgb(122, 138, 165),
+            ));
+
+            if show_grid && zoom >= 0.4 {
                 let step = if zoom < 0.75 { 40.0 } else { 20.0 };
-                let grid_color = Color32::from_rgba_unmultiplied(90, 102, 124, 34);
+                let grid_color = Color32::from_rgba_unmultiplied(96, 112, 140, 32);
                 let mut x = step;
                 while x < circuit.sheet_width {
-                    let a = doc_to_screen(&view, x, 0.0);
-                    let b = doc_to_screen(&view, x, circuit.sheet_height);
-                    painter.line_segment([a, b], Stroke::new(1.0, grid_color));
+                    shapes.push(Shape::line_segment(
+                        [doc_to_screen(&view, x, 0.0), doc_to_screen(&view, x, circuit.sheet_height)],
+                        Stroke::new(1.0, grid_color),
+                    ));
                     x += step;
                 }
                 let mut y = step;
                 while y < circuit.sheet_height {
-                    let a = doc_to_screen(&view, 0.0, y);
-                    let b = doc_to_screen(&view, circuit.sheet_width, y);
-                    painter.line_segment([a, b], Stroke::new(1.0, grid_color));
+                    shapes.push(Shape::line_segment(
+                        [doc_to_screen(&view, 0.0, y), doc_to_screen(&view, circuit.sheet_width, y)],
+                        Stroke::new(1.0, grid_color),
+                    ));
                     y += step;
                 }
             }
@@ -140,74 +189,81 @@ pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut Can
                     let min = doc_to_screen(&view, block.x, block.y);
                     let max = doc_to_screen(&view, block.x + block.width, block.y + block.height);
                     let rect = Rect::from_min_max(min, max);
-                    painter.rect_filled(
+                    shapes.push(Shape::rect_filled(
                         rect,
                         CornerRadius::same(6),
-                        Color32::from_rgba_unmultiplied(34, 42, 56, 70),
-                    );
-                    painter.rect_stroke(
+                        Color32::from_rgba_unmultiplied(32, 42, 58, 65),
+                    ));
+                    shapes.push(Shape::rect_stroke(
                         rect,
                         CornerRadius::same(6),
-                        Stroke::new(1.0, Color32::from_rgba_unmultiplied(98, 120, 155, 110)),
+                        Stroke::new(1.0, Color32::from_rgba_unmultiplied(95, 122, 162, 120)),
                         StrokeKind::Inside,
-                    );
-                    painter.text(
+                    ));
+                    shapes.push(text_shape(
+                        ui,
                         Pos2::new(min.x + 10.0 * zoom.clamp(0.6, 1.4), min.y + 8.0 * zoom.clamp(0.6, 1.4)),
                         Align2::LEFT_TOP,
                         &block.name,
                         FontId::proportional((13.0 * zoom).clamp(9.0, 18.0)),
-                        Color32::from_rgb(156, 174, 204),
-                    );
+                        Color32::from_rgb(162, 184, 218),
+                    ));
                 }
             }
 
-            // 3. Signal Nets & Power Rails (orthogonal Manhattan segments)
-            let wire_segments = collect_net_segments(circuit, &view);
-            for seg in &wire_segments {
-                let visible = if seg.is_power {
-                    circuit.is_layer_visible(LayerId::PowerRails)
-                } else {
-                    circuit.is_layer_visible(LayerId::SignalNets)
-                };
-                if !visible {
-                    continue;
-                }
-                let highlighted = circuit.highlighted_net.as_deref() == Some(seg.net_name.as_str());
-                let dimmed = circuit.highlighted_net.is_some() && !highlighted;
-                let base = Color32::from_rgb(seg.color[0], seg.color[1], seg.color[2]);
-                let color = if highlighted {
-                    Color32::from_rgb(255, 224, 102)
-                } else if dimmed {
-                    Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), 60)
-                } else {
-                    base
-                };
-                let width = if highlighted {
-                    (3.4 * zoom).clamp(2.0, 6.0)
-                } else {
-                    (1.8 * zoom).clamp(1.0, 3.5)
-                };
-                for w in seg.points.windows(2) {
-                    painter.line_segment([w[0], w[1]], Stroke::new(width, color));
-                }
-                if highlighted && seg.points.len() >= 2 {
-                    let mid = seg.points[seg.points.len() / 2];
-                    painter.text(
-                        Pos2::new(mid.x, mid.y - 8.0),
-                        Align2::CENTER_BOTTOM,
-                        &seg.net_name,
-                        FontId::monospace((11.0 * zoom).clamp(9.0, 15.0)),
-                        Color32::from_rgb(255, 232, 138),
-                    );
+            // 3. Signal Nets (orthogonal Manhattan wires; power rails render as clean schematic power/GND flags!)
+            let wire_segments = collect_signal_net_segments(circuit, &view);
+            if circuit.is_layer_visible(LayerId::SignalNets) {
+                for seg in &wire_segments {
+                    let highlighted =
+                        circuit.highlighted_net.as_deref() == Some(seg.net_name.as_str());
+                    let dimmed = circuit.highlighted_net.is_some() && !highlighted;
+                    let base = Color32::from_rgb(seg.color[0], seg.color[1], seg.color[2]);
+                    let color = if highlighted {
+                        Color32::from_rgb(255, 224, 102)
+                    } else if dimmed {
+                        Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), 65)
+                    } else {
+                        base
+                    };
+                    let width = if highlighted {
+                        (3.2 * zoom).clamp(2.0, 5.5)
+                    } else {
+                        (1.8 * zoom).clamp(1.1, 3.2)
+                    };
+                    for w in seg.points.windows(2) {
+                        shapes.push(Shape::line_segment([w[0], w[1]], Stroke::new(width, color)));
+                    }
+                    // Junction dot at bends when highlighted or on multi-pin nets
+                    if highlighted && seg.points.len() >= 2 {
+                        let mid = seg.points[seg.points.len() / 2];
+                        shapes.push(text_shape(
+                            ui,
+                            Pos2::new(mid.x, mid.y - 7.0),
+                            Align2::CENTER_BOTTOM,
+                            &seg.net_name,
+                            FontId::monospace((11.0 * zoom).clamp(8.5, 15.0)),
+                            Color32::from_rgb(255, 232, 138),
+                        ));
+                    }
                 }
             }
 
-            // 4. Component / Unit symbols
+            // 4. Component / Unit schematic symbols + Power Rail flags
             let erc = circuit.run_erc();
             if circuit.is_layer_visible(LayerId::Symbols) {
+                let show_power = circuit.is_layer_visible(LayerId::PowerRails);
                 for unit in &circuit.units {
                     let selected = circuit.selected_unit.as_deref() == Some(unit.id.as_str());
-                    paint_unit(&painter, &view, unit, selected, circuit.highlighted_net.as_deref());
+                    paint_unit(
+                        ui,
+                        &mut shapes,
+                        &view,
+                        unit,
+                        selected,
+                        circuit.highlighted_net.as_deref(),
+                        show_power,
+                    );
                 }
             }
 
@@ -222,16 +278,20 @@ pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut Can
                                 if selected {
                                     Color32::from_rgb(255, 230, 130)
                                 } else {
-                                    Color32::from_rgb(228, 235, 246)
+                                    Color32::from_rgb(232, 238, 248)
                                 }
                             }
-                            SchematicLabelKind::Value => Color32::from_rgb(154, 178, 208),
+                            SchematicLabelKind::Value => Color32::from_rgb(148, 178, 212),
                         };
                         let font = match lbl.kind {
-                            SchematicLabelKind::RefDes => FontId::monospace((12.0 * zoom).clamp(8.0, 18.0)),
-                            SchematicLabelKind::Value => FontId::proportional((10.5 * zoom).clamp(7.5, 15.0)),
+                            SchematicLabelKind::RefDes => {
+                                FontId::monospace((12.0 * zoom).clamp(8.0, 18.0))
+                            }
+                            SchematicLabelKind::Value => {
+                                FontId::proportional((10.5 * zoom).clamp(7.5, 15.0))
+                            }
                         };
-                        painter.text(pos, Align2::CENTER_CENTER, &lbl.text, font, color);
+                        shapes.push(text_shape(ui, pos, Align2::CENTER_CENTER, &lbl.text, font, color));
                     }
                 }
             }
@@ -254,17 +314,21 @@ pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut Can
                         ErcSeverity::Warning => Color32::from_rgb(255, 179, 0),
                     };
                     let r = (7.5 * zoom).clamp(5.0, 12.0);
-                    painter.circle_filled(p, r, badge_color);
-                    painter.circle_stroke(p, r + 2.0, Stroke::new(1.5, Color32::WHITE));
-                    painter.text(
+                    shapes.push(Shape::circle_filled(p, r, badge_color));
+                    shapes.push(Shape::circle_stroke(p, r + 1.8, Stroke::new(1.5, Color32::WHITE)));
+                    shapes.push(text_shape(
+                        ui,
                         p,
                         Align2::CENTER_CENTER,
                         "!",
                         FontId::monospace((10.0 * zoom).clamp(8.0, 14.0)),
                         Color32::BLACK,
-                    );
+                    ));
                 }
             }
+
+            // Submit all schematic shapes to `Canvas`'s reserved picture slot!
+            space.paint_picture(ui.ctx(), shapes);
 
             // 7. Pointer interaction: add review pin, drag labels, drag units, click net/unit
             if let Some(delta) = handle_canvas_interaction(
@@ -334,14 +398,16 @@ pub fn show_schematic_canvas(ui: &mut Ui, circuit: &mut Circuit, state: &mut Can
 
 struct WireSegment {
     net_name: String,
-    is_power: bool,
     color: [u8; 3],
     points: Vec<Pos2>,
 }
 
-fn collect_net_segments(circuit: &Circuit, view: &CanvasView) -> Vec<WireSegment> {
+fn collect_signal_net_segments(circuit: &Circuit, view: &CanvasView) -> Vec<WireSegment> {
     let mut out = Vec::new();
     for net in &circuit.nets {
+        if net.is_power {
+            continue;
+        }
         let mut pin_pts: Vec<(f32, f32)> = Vec::new();
         for unit in &circuit.units {
             for pin in &unit.pins {
@@ -353,7 +419,6 @@ fn collect_net_segments(circuit: &Circuit, view: &CanvasView) -> Vec<WireSegment
         if pin_pts.len() < 2 {
             continue;
         }
-        // Star/chain orthogonal routing: connect consecutive pins sorted by x for tidy Manhattan wires.
         pin_pts.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
         for pair in pin_pts.windows(2) {
             let (x1, y1) = pair[0];
@@ -367,7 +432,6 @@ fn collect_net_segments(circuit: &Circuit, view: &CanvasView) -> Vec<WireSegment
             ];
             out.push(WireSegment {
                 net_name: net.name.clone(),
-                is_power: net.is_power,
                 color: net.color,
                 points: pts,
             });
@@ -376,12 +440,15 @@ fn collect_net_segments(circuit: &Circuit, view: &CanvasView) -> Vec<WireSegment
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn paint_unit(
-    painter: &egui::Painter,
+    ui: &Ui,
+    shapes: &mut Vec<Shape>,
     view: &CanvasView,
     unit: &Unit,
     selected: bool,
     highlighted_net: Option<&str>,
+    show_power_flags: bool,
 ) {
     let zoom = view.zoom as f32;
     let min = doc_to_screen(view, unit.x - unit.width * 0.5, unit.y - unit.height * 0.5);
@@ -389,16 +456,26 @@ fn paint_unit(
     let rect = Rect::from_min_max(min, max);
 
     let fill = if selected {
-        Color32::from_rgb(46, 62, 88)
+        Color32::from_rgb(48, 66, 94)
     } else {
-        Color32::from_rgb(31, 37, 48)
+        Color32::from_rgb(30, 38, 52)
     };
     let stroke_color = if selected {
         Color32::from_rgb(255, 213, 79)
     } else {
-        Color32::from_rgb(138, 162, 198)
+        Color32::from_rgb(212, 168, 112) // classic KiCad warm-amber symbol stroke
     };
-    let stroke = Stroke::new(if selected { 2.2 } else { 1.4 }, stroke_color);
+    let stroke = Stroke::new(if selected { 2.4 } else { 1.7 }, stroke_color);
+
+    // Subtle selection halo
+    if selected {
+        shapes.push(Shape::rect_stroke(
+            rect.expand(5.0 * zoom.clamp(0.6, 1.4)),
+            CornerRadius::same(4),
+            Stroke::new(1.2, Color32::from_rgba_unmultiplied(255, 213, 79, 140)),
+            StrokeKind::Outside,
+        ));
+    }
 
     match unit.symbol {
         SymbolKind::OpAmp => {
@@ -407,78 +484,132 @@ fn paint_unit(
                 rect.left_bottom(),
                 Pos2::new(rect.right(), rect.center().y),
             ];
-            painter.add(egui::Shape::convex_polygon(pts, fill, stroke));
-            painter.text(
-                Pos2::new(rect.left() + 8.0 * zoom, rect.center().y - 12.0 * zoom),
+            shapes.push(Shape::convex_polygon(pts, fill, stroke));
+            shapes.push(text_shape(
+                ui,
+                Pos2::new(rect.left() + 8.0 * zoom, rect.center().y - 14.0 * zoom),
                 Align2::LEFT_CENTER,
                 "+",
-                FontId::monospace((11.0 * zoom).clamp(7.0, 15.0)),
-                Color32::from_rgb(180, 210, 240),
-            );
-            painter.text(
-                Pos2::new(rect.left() + 8.0 * zoom, rect.center().y + 12.0 * zoom),
+                FontId::monospace((12.0 * zoom).clamp(8.0, 16.0)),
+                Color32::from_rgb(210, 228, 248),
+            ));
+            shapes.push(text_shape(
+                ui,
+                Pos2::new(rect.left() + 8.0 * zoom, rect.center().y + 14.0 * zoom),
                 Align2::LEFT_CENTER,
                 "-",
-                FontId::monospace((11.0 * zoom).clamp(7.0, 15.0)),
-                Color32::from_rgb(180, 210, 240),
-            );
+                FontId::monospace((12.0 * zoom).clamp(8.0, 16.0)),
+                Color32::from_rgb(210, 228, 248),
+            ));
+        }
+        SymbolKind::Resistor => {
+            // Classic schematic zigzag resistor (horizontal or vertical based on pin orientation)
+            let vertical = unit.pins.first().is_some_and(|p| matches!(p.side, PinSide::Top | PinSide::Bottom));
+            let c = rect.center();
+            if vertical {
+                let h = rect.height() * 0.5;
+                let w = 8.0 * zoom;
+                let pts = vec![
+                    Pos2::new(c.x, rect.top()),
+                    Pos2::new(c.x + w, c.y - h * 0.65),
+                    Pos2::new(c.x - w, c.y - h * 0.35),
+                    Pos2::new(c.x + w, c.y),
+                    Pos2::new(c.x - w, c.y + h * 0.35),
+                    Pos2::new(c.x + w, c.y + h * 0.65),
+                    Pos2::new(c.x, rect.bottom()),
+                ];
+                shapes.push(Shape::line(pts, stroke));
+            } else {
+                let w = rect.width() * 0.5;
+                let h = 8.0 * zoom;
+                let pts = vec![
+                    Pos2::new(rect.left(), c.y),
+                    Pos2::new(c.x - w * 0.65, c.y - h),
+                    Pos2::new(c.x - w * 0.35, c.y + h),
+                    Pos2::new(c.x, c.y - h),
+                    Pos2::new(c.x + w * 0.35, c.y + h),
+                    Pos2::new(c.x + w * 0.65, c.y - h),
+                    Pos2::new(rect.right(), c.y),
+                ];
+                shapes.push(Shape::line(pts, stroke));
+            }
         }
         SymbolKind::Capacitor => {
-            painter.rect_filled(rect, CornerRadius::same(3), fill);
-            painter.rect_stroke(rect, CornerRadius::same(3), stroke, StrokeKind::Inside);
-            let cx = rect.center().x;
-            let gap = 4.0 * zoom;
-            painter.line_segment(
-                [Pos2::new(cx - gap, rect.top() + 5.0 * zoom), Pos2::new(cx - gap, rect.bottom() - 5.0 * zoom)],
-                Stroke::new(2.0, stroke_color),
-            );
-            painter.line_segment(
-                [Pos2::new(cx + gap, rect.top() + 5.0 * zoom), Pos2::new(cx + gap, rect.bottom() - 5.0 * zoom)],
-                Stroke::new(2.0, stroke_color),
-            );
-        }
-        SymbolKind::DualDiode => {
-            painter.rect_filled(rect, CornerRadius::same(4), fill);
-            painter.rect_stroke(rect, CornerRadius::same(4), stroke, StrokeKind::Inside);
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                ">|>|",
-                FontId::monospace((11.0 * zoom).clamp(8.0, 16.0)),
-                Color32::from_rgb(235, 195, 120),
-            );
+            let vertical = unit.pins.first().is_some_and(|p| matches!(p.side, PinSide::Top | PinSide::Bottom));
+            let c = rect.center();
+            let gap = 4.5 * zoom;
+            let plate = 14.0 * zoom;
+            if vertical {
+                shapes.push(Shape::line_segment([Pos2::new(c.x, rect.top()), Pos2::new(c.x, c.y - gap)], stroke));
+                shapes.push(Shape::line_segment([Pos2::new(c.x, c.y + gap), Pos2::new(c.x, rect.bottom())], stroke));
+                shapes.push(Shape::line_segment([Pos2::new(c.x - plate, c.y - gap), Pos2::new(c.x + plate, c.y - gap)], Stroke::new(2.4, stroke_color)));
+                shapes.push(Shape::line_segment([Pos2::new(c.x - plate, c.y + gap), Pos2::new(c.x + plate, c.y + gap)], Stroke::new(2.4, stroke_color)));
+            } else {
+                shapes.push(Shape::line_segment([Pos2::new(rect.left(), c.y), Pos2::new(c.x - gap, c.y)], stroke));
+                shapes.push(Shape::line_segment([Pos2::new(c.x + gap, c.y), Pos2::new(rect.right(), c.y)], stroke));
+                shapes.push(Shape::line_segment([Pos2::new(c.x - gap, c.y - plate), Pos2::new(c.x - gap, c.y + plate)], Stroke::new(2.4, stroke_color)));
+                shapes.push(Shape::line_segment([Pos2::new(c.x + gap, c.y - plate), Pos2::new(c.x + gap, c.y + plate)], Stroke::new(2.4, stroke_color)));
+            }
         }
         SymbolKind::Potentiometer => {
-            painter.rect_filled(rect, CornerRadius::same(4), fill);
-            painter.rect_stroke(rect, CornerRadius::same(4), stroke, StrokeKind::Inside);
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                "POT",
-                FontId::monospace((10.0 * zoom).clamp(7.5, 14.0)),
-                Color32::from_rgb(156, 220, 254),
-            );
+            let c = rect.center();
+            let w = rect.width() * 0.5;
+            let h = 8.0 * zoom;
+            let pts = vec![
+                Pos2::new(rect.left(), c.y),
+                Pos2::new(c.x - w * 0.6, c.y - h),
+                Pos2::new(c.x - w * 0.25, c.y + h),
+                Pos2::new(c.x + w * 0.1, c.y - h),
+                Pos2::new(c.x + w * 0.45, c.y + h),
+                Pos2::new(rect.right(), c.y),
+            ];
+            shapes.push(Shape::line(pts, stroke));
+            // Wiper arrow from bottom
+            let tip = Pos2::new(c.x, c.y + h * 0.8);
+            shapes.push(Shape::line_segment([Pos2::new(c.x, rect.bottom()), tip], stroke));
+            shapes.push(Shape::line_segment([tip, Pos2::new(tip.x - 4.0 * zoom, tip.y + 6.0 * zoom)], stroke));
+            shapes.push(Shape::line_segment([tip, Pos2::new(tip.x + 4.0 * zoom, tip.y + 6.0 * zoom)], stroke));
+        }
+        SymbolKind::DualDiode => {
+            shapes.push(Shape::rect_filled(rect, CornerRadius::same(3), fill));
+            shapes.push(Shape::rect_stroke(rect, CornerRadius::same(3), stroke, StrokeKind::Inside));
+            let c = rect.center();
+            let d = 9.0 * zoom;
+            for dx in [-11.0 * zoom, 11.0 * zoom] {
+                let cx = c.x + dx;
+                let tri = vec![
+                    Pos2::new(cx - d * 0.6, c.y - d * 0.7),
+                    Pos2::new(cx - d * 0.6, c.y + d * 0.7),
+                    Pos2::new(cx + d * 0.6, c.y),
+                ];
+                shapes.push(Shape::convex_polygon(tri, Color32::TRANSPARENT, stroke));
+                shapes.push(Shape::line_segment(
+                    [Pos2::new(cx + d * 0.6, c.y - d * 0.7), Pos2::new(cx + d * 0.6, c.y + d * 0.7)],
+                    stroke,
+                ));
+            }
         }
         SymbolKind::Jack => {
-            painter.rect_filled(rect, CornerRadius::same(6), fill);
-            painter.rect_stroke(rect, CornerRadius::same(6), stroke, StrokeKind::Inside);
-            painter.circle_stroke(rect.center(), (9.0 * zoom).clamp(4.0, 14.0), stroke);
+            shapes.push(Shape::rect_filled(rect, CornerRadius::same(5), fill));
+            shapes.push(Shape::rect_stroke(rect, CornerRadius::same(5), stroke, StrokeKind::Inside));
+            shapes.push(Shape::circle_stroke(rect.center(), (9.5 * zoom).clamp(4.0, 14.0), stroke));
+            shapes.push(Shape::circle_filled(rect.center(), (3.0 * zoom).clamp(1.5, 5.0), stroke_color));
         }
-        SymbolKind::PowerUnit | SymbolKind::Resistor => {
-            painter.rect_filled(rect, CornerRadius::same(3), fill);
-            painter.rect_stroke(rect, CornerRadius::same(3), stroke, StrokeKind::Inside);
-            let glyph = if unit.symbol == SymbolKind::PowerUnit { "PWR" } else { "RES" };
-            painter.text(
+        SymbolKind::PowerUnit => {
+            shapes.push(Shape::rect_filled(rect, CornerRadius::same(3), fill));
+            shapes.push(Shape::rect_stroke(rect, CornerRadius::same(3), stroke, StrokeKind::Inside));
+            shapes.push(text_shape(
+                ui,
                 rect.center(),
                 Align2::CENTER_CENTER,
-                glyph,
-                FontId::monospace((10.0 * zoom).clamp(7.0, 14.0)),
-                Color32::from_rgb(165, 185, 210),
-            );
+                "V+ / V-",
+                FontId::monospace((10.5 * zoom).clamp(7.0, 14.0)),
+                Color32::from_rgb(200, 215, 235),
+            ));
         }
     }
 
-    // Draw pins + pin numbers
+    // Draw pins, pin numbers, and power/GND schematic flags
     for pin in &unit.pins {
         let (bx, by) = unit.pin_body_pos(pin);
         let (px, py) = unit.pin_pos(pin);
@@ -490,25 +621,78 @@ fn paint_unit(
         } else if is_hl {
             Color32::from_rgb(255, 224, 102)
         } else {
-            Color32::from_rgb(185, 200, 220)
+            Color32::from_rgb(175, 198, 224)
         };
-        painter.line_segment([body_s, pin_s], Stroke::new((1.6 * zoom).clamp(1.0, 3.0), pin_color));
-        painter.circle_filled(pin_s, (3.2 * zoom).clamp(2.0, 5.5), pin_color);
+        shapes.push(Shape::line_segment(
+            [body_s, pin_s],
+            Stroke::new((1.6 * zoom).clamp(1.0, 3.0), pin_color),
+        ));
+        shapes.push(Shape::circle_filled(pin_s, (3.0 * zoom).clamp(2.0, 5.0), pin_color));
 
-        if zoom >= 0.6 {
+        // Power / GND schematic flags at power pins
+        if show_power_flags && let Some(net_name) = pin.net.as_deref() {
+            let is_power_rail = matches!(net_name, "+12V" | "-12V" | "GND");
+            if is_power_rail {
+                let flag_color = if is_hl {
+                    Color32::from_rgb(255, 224, 102)
+                } else {
+                    match net_name {
+                        "+12V" => Color32::from_rgb(235, 87, 87),
+                        "-12V" => Color32::from_rgb(86, 156, 214),
+                        _ => Color32::from_rgb(130, 190, 130),
+                    }
+                };
+                let flag_stroke = Stroke::new((1.8 * zoom).clamp(1.1, 3.0), flag_color);
+                if net_name == "GND" {
+                    let down = Pos2::new(pin_s.x, pin_s.y + 10.0 * zoom);
+                    shapes.push(Shape::line_segment([pin_s, down], flag_stroke));
+                    shapes.push(Shape::line_segment(
+                        [Pos2::new(down.x - 9.0 * zoom, down.y), Pos2::new(down.x + 9.0 * zoom, down.y)],
+                        flag_stroke,
+                    ));
+                    shapes.push(Shape::line_segment(
+                        [Pos2::new(down.x - 6.0 * zoom, down.y + 4.0 * zoom), Pos2::new(down.x + 6.0 * zoom, down.y + 4.0 * zoom)],
+                        flag_stroke,
+                    ));
+                    shapes.push(Shape::line_segment(
+                        [Pos2::new(down.x - 3.0 * zoom, down.y + 8.0 * zoom), Pos2::new(down.x + 3.0 * zoom, down.y + 8.0 * zoom)],
+                        flag_stroke,
+                    ));
+                } else {
+                    let dir = if net_name == "+12V" { -1.0 } else { 1.0 };
+                    let tip = Pos2::new(pin_s.x, pin_s.y + dir * 12.0 * zoom);
+                    shapes.push(Shape::line_segment([pin_s, tip], flag_stroke));
+                    shapes.push(Shape::line_segment(
+                        [Pos2::new(tip.x - 7.0 * zoom, tip.y), Pos2::new(tip.x + 7.0 * zoom, tip.y)],
+                        flag_stroke,
+                    ));
+                    shapes.push(text_shape(
+                        ui,
+                        Pos2::new(tip.x, tip.y + dir * 10.0 * zoom),
+                        Align2::CENTER_CENTER,
+                        net_name,
+                        FontId::monospace((9.5 * zoom).clamp(7.0, 13.0)),
+                        flag_color,
+                    ));
+                }
+            }
+        }
+
+        if zoom >= 0.55 {
             let label_offset = match pin.side {
-                PinSide::Left => Vec2::new(-5.0, -7.0),
-                PinSide::Right => Vec2::new(5.0, -7.0),
-                PinSide::Top => Vec2::new(7.0, -4.0),
-                PinSide::Bottom => Vec2::new(7.0, 6.0),
+                PinSide::Left => Vec2::new(-6.0, -7.0),
+                PinSide::Right => Vec2::new(6.0, -7.0),
+                PinSide::Top => Vec2::new(8.0, -4.0),
+                PinSide::Bottom => Vec2::new(8.0, 6.0),
             };
-            painter.text(
+            shapes.push(text_shape(
+                ui,
                 pin_s + label_offset,
                 Align2::CENTER_CENTER,
                 &pin.number,
                 FontId::monospace((9.0 * zoom).clamp(7.0, 13.0)),
                 Color32::from_rgb(142, 158, 180),
-            );
+            ));
         }
     }
 }
@@ -562,7 +746,6 @@ fn handle_canvas_interaction(
             circuit.selected_unit = Some(unit_id.clone());
             *drag = Some(CanvasDrag::Unit { unit_id, grab_offset });
         } else {
-            // Drag on empty canvas pans smoothly too!
             *drag = Some(CanvasDrag::Pan { last_screen: pos });
         }
     }

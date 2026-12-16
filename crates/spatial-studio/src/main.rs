@@ -75,8 +75,11 @@ impl SpatialStudioApp {
             }
         }
 
+        let mut env = RootEnv::default();
+        env.mode = craft_theme::Mode::Dark.into();
+
         Self {
-            env: RootEnv::default(),
+            env,
             circuit,
             canvas: CanvasState::default(),
             inspector,
