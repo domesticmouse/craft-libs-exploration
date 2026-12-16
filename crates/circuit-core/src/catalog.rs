@@ -1,0 +1,180 @@
+use serde::{Deserialize, Serialize};
+
+/// A stubbed Symbol / Footprint / BOM catalog entry browsed via `craft-browse::MediaBin`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogEntry {
+    pub id: u32,
+    pub category_id: u32,
+    pub name: String,
+    pub symbol: String,
+    pub footprint: String,
+    pub lcsc: String,
+    pub tayda: String,
+    pub mpn: String,
+    pub summary: String,
+}
+
+/// A folder in the stubbed Symbol & Footprint catalog.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogCategory {
+    pub id: u32,
+    pub name: String,
+}
+
+/// Embedded stubbed library for Prototype #2 (`craft-browse` evaluation).
+pub fn default_catalog() -> (Vec<CatalogCategory>, Vec<CatalogEntry>) {
+    let categories = vec![
+        CatalogCategory { id: 1, name: "Passives (SMD 0805)".into() },
+        CatalogCategory { id: 2, name: "Op-Amps & ICs".into() },
+        CatalogCategory { id: 3, name: "Diodes & Rectifiers".into() },
+        CatalogCategory { id: 4, name: "Connectors & Panel Controls".into() },
+    ];
+
+    let entries = vec![
+        CatalogEntry {
+            id: 101,
+            category_id: 1,
+            name: "100k 1% 0805 Resistor".into(),
+            symbol: "Device:R".into(),
+            footprint: "Resistor_SMD:R_0805_2012Metric".into(),
+            lcsc: "C17407".into(),
+            tayda: "A-2185".into(),
+            mpn: "RC0805FR-07100KL".into(),
+            summary: "YAGEO 100kΩ ±1% 1/8W 0805".into(),
+        },
+        CatalogEntry {
+            id: 102,
+            category_id: 1,
+            name: "10k 1% 0805 Resistor".into(),
+            symbol: "Device:R".into(),
+            footprint: "Resistor_SMD:R_0805_2012Metric".into(),
+            lcsc: "C17414".into(),
+            tayda: "A-2177".into(),
+            mpn: "RC0805FR-0710KL".into(),
+            summary: "YAGEO 10kΩ ±1% 1/8W 0805".into(),
+        },
+        CatalogEntry {
+            id: 103,
+            category_id: 1,
+            name: "1k 1% 0805 Resistor".into(),
+            symbol: "Device:R".into(),
+            footprint: "Resistor_SMD:R_0805_2012Metric".into(),
+            lcsc: "C17513".into(),
+            tayda: "A-2165".into(),
+            mpn: "RC0805FR-071KL".into(),
+            summary: "YAGEO 1kΩ ±1% 1/8W 0805".into(),
+        },
+        CatalogEntry {
+            id: 104,
+            category_id: 1,
+            name: "100nF X7R 50V 0805 Capacitor".into(),
+            symbol: "Device:C".into(),
+            footprint: "Capacitor_SMD:C_0805_2012Metric".into(),
+            lcsc: "C49678".into(),
+            tayda: "A-3522".into(),
+            mpn: "CL21B104KBCNNNC".into(),
+            summary: "Samsung 100nF 50V X7R 0805".into(),
+        },
+        CatalogEntry {
+            id: 105,
+            category_id: 1,
+            name: "1uF X7R 25V 0805 Capacitor".into(),
+            symbol: "Device:C".into(),
+            footprint: "Capacitor_SMD:C_0805_2012Metric".into(),
+            lcsc: "C28323".into(),
+            tayda: "A-3530".into(),
+            mpn: "CL21B105KBFNNNE".into(),
+            summary: "Samsung 1uF 25V X7R 0805".into(),
+        },
+        CatalogEntry {
+            id: 106,
+            category_id: 1,
+            name: "220nF X7R 50V 0805 Capacitor".into(),
+            symbol: "Device:C".into(),
+            footprint: "Capacitor_SMD:C_0805_2012Metric".into(),
+            lcsc: "C53075".into(),
+            tayda: "A-3526".into(),
+            mpn: "CL21B224KBFNNNE".into(),
+            summary: "Samsung 220nF 50V X7R 0805 (slower envelope)".into(),
+        },
+        CatalogEntry {
+            id: 201,
+            category_id: 2,
+            name: "TL074CDR Quad JFET Op-Amp".into(),
+            symbol: "Amplifier_Operational:TL074".into(),
+            footprint: "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm".into(),
+            lcsc: "C6958".into(),
+            tayda: "A-1138".into(),
+            mpn: "TL074CDR".into(),
+            summary: "TI Quad Low-Noise JFET Op-Amp SOIC-14".into(),
+        },
+        CatalogEntry {
+            id: 202,
+            category_id: 2,
+            name: "TL072CDR Dual JFET Op-Amp".into(),
+            symbol: "Amplifier_Operational:TL072".into(),
+            footprint: "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm".into(),
+            lcsc: "C6962".into(),
+            tayda: "A-1136".into(),
+            mpn: "TL072CDR".into(),
+            summary: "TI Dual Low-Noise JFET Op-Amp SOIC-8".into(),
+        },
+        CatalogEntry {
+            id: 301,
+            category_id: 3,
+            name: "BAT54S Dual Series Schottky".into(),
+            symbol: "Diode:BAT54S".into(),
+            footprint: "Package_TO_SOT_SMD:SOT-23".into(),
+            lcsc: "C85097".into(),
+            tayda: "A-4290".into(),
+            mpn: "BAT54S-7-F".into(),
+            summary: "Diodes Inc 30V 200mA Dual Series Schottky SOT-23".into(),
+        },
+        CatalogEntry {
+            id: 302,
+            category_id: 3,
+            name: "1N4148W Fast Switching Diode".into(),
+            symbol: "Diode:1N4148".into(),
+            footprint: "Diode_SMD:D_SOD-123".into(),
+            lcsc: "C2099".into(),
+            tayda: "A-158".into(),
+            mpn: "1N4148W".into(),
+            summary: "75V 150mA SOD-123".into(),
+        },
+        CatalogEntry {
+            id: 401,
+            category_id: 4,
+            name: "WQP-PJ398SM Thonkiconn 3.5mm Jack".into(),
+            symbol: "Connector_Audio:AudioJack2_SwitchT".into(),
+            footprint: "Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical".into(),
+            lcsc: "C5149983".into(),
+            tayda: "A-2567".into(),
+            mpn: "WQP-PJ398SM".into(),
+            summary: "Eurorack 3.5mm mono switched jack (THT vertical)".into(),
+        },
+        CatalogEntry {
+            id: 402,
+            category_id: 4,
+            name: "Alpha 9mm 100kB Vertical Pot".into(),
+            symbol: "Device:R_Potentiometer".into(),
+            footprint: "Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical".into(),
+            lcsc: "".into(),
+            tayda: "A-1848".into(),
+            mpn: "RD901F-40-15R1-B100K".into(),
+            summary: "Alpha 9mm linear 100kB vertical PCB-mount pot (Tayda)".into(),
+        },
+        CatalogEntry {
+            id: 403,
+            category_id: 4,
+            name: "Alpha 9mm 100kA Log Vertical Pot".into(),
+            symbol: "Device:R_Potentiometer".into(),
+            footprint: "Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical".into(),
+            lcsc: "".into(),
+            tayda: "A-5499".into(),
+            mpn: "RD901F-40-15R1-A100K".into(),
+            summary: "Alpha 9mm audio taper 100kA vertical PCB-mount pot (Tayda)".into(),
+        },
+    ];
+
+    (categories, entries)
+}
