@@ -1,0 +1,12 @@
+[package]
+name = "rts-schematic"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rts-circuit = { path = "../rts-circuit" }
+craft-behavior.workspace = true
+craft-theme.workspace = true
+craft-ui = { workspace = true, features = ["app"] }
+egui.workspace = true
