@@ -24,6 +24,14 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "describe-schematic-pdf": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "63c44c5b574cacfa6a338eb43fde3f89a0dd2b0a19d3042e40834e7c48f5e06e",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/describe-schematic-pdf/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
     "diagnosing-bugs": {
       "commit": "4cf254eb8ad1036500595515332f8b3030c25cce",
       "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
@@ -38,6 +46,30 @@
       "installMode": "copy",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "eurorack-brutalist-panel": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "504cdcc2b9ca989e3fd5b6bc9f6b060f1d4642f29f5648844e25ed23844db9cc",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/eurorack-brutalist-panel/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
+    "eurorack-panel": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "81ce16e42a44ae8721b6bf740529db5faff698bf99a97013266bea52f63fda2a",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/eurorack-panel/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
+    "extract-pdf-schematic": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "d8c289627cd99b0ee1df0705684bc26a9c8e41a65514e208c19f78417a6a1f12",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/extract-pdf-schematic/SKILL.md",
+      "source": "domesticmouse/skills",
       "sourceType": "github"
     },
     "grill-me": {
@@ -96,6 +128,30 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "kicad-pcbnew-layout": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "13b04ce4336373caa4681138e8dbff45abbc96638711aa9d4c2371a1a71e03f0",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/kicad-pcbnew-layout/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
+    "kicad-schematic-layout": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "c6a7ee6755d35341b5046f15e949ced084348fa5f27d45dc9e8d1bd5dec3af69",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/kicad-schematic-layout/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
+    "kicad-silkscreen-markup": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "80c9123b4bf6411470f4e11140a95ba167d9be8c610408da8a58cc27203e3ef3",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/kicad-silkscreen-markup/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
     "pr": {
       "commit": "4cf254eb8ad1036500595515332f8b3030c25cce",
       "computedHash": "a66195583d0f9323004cdd4da169f93449071f29023671f3e31a916e740f6861",
@@ -136,12 +192,52 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "rust-best-practices": {
+      "commit": "7bb6475737811c4e20d6cee177d582b091ad44e0",
+      "computedHash": "7e12e68aa50152eb7ba9ea1f88ca5380c846ea0175f8ab6788bb79b7faf12ca0",
+      "installMode": "copy",
+      "skillPath": "skills/rust-best-practices/SKILL.md",
+      "source": "apollographql/skills",
+      "sourceType": "github"
+    },
+    "rust-port": {
+      "commit": "355776404b0a115df476401f86e3cbe2bc9cd15d",
+      "computedHash": "b125be23ffeac1c4b67d018282f60acee159a228a83d6aebfc4848dd3d3c2efa",
+      "installMode": "copy",
+      "skillPath": "skills/rust-port/SKILL.md",
+      "source": "morganlinton/BeautifulRust",
+      "sourceType": "github"
+    },
+    "rust-review": {
+      "commit": "355776404b0a115df476401f86e3cbe2bc9cd15d",
+      "computedHash": "cfdcb4748dcfa700a8007cc52469cc8bf879dadbc020799fe05d13262dd62ec3",
+      "installMode": "copy",
+      "skillPath": "skills/rust-review/SKILL.md",
+      "source": "morganlinton/BeautifulRust",
+      "sourceType": "github"
+    },
+    "rust-testing": {
+      "commit": "bf100d562a6643406a67a0ec3c63a6b68058112f",
+      "computedHash": "4a16853504a8d9ee1af3abb29e4db9b506ddc46f5ef6bafff45193a1a1a1e520",
+      "installMode": "copy",
+      "skillPath": "skills/rust-testing/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
     "setup-matt-pocock-skills": {
       "commit": "4cf254eb8ad1036500595515332f8b3030c25cce",
       "computedHash": "51a3ffdded8e68675ab49ea3d14079b73d1d9f7c0a3ba553d290d3ca05e8d415",
       "installMode": "copy",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "skidl": {
+      "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
+      "computedHash": "4247c6a630441e288d47a6c21b2c1154be22d409bd4928f0fd5e999567ed8d0e",
+      "installMode": "copy",
+      "skillPath": "packs/hardware/skills/skidl/SKILL.md",
+      "source": "domesticmouse/skills",
       "sourceType": "github"
     },
     "tdd": {
