@@ -1,0 +1,17 @@
+[package]
+name = "spatial-studio"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+circuit-core = { path = "../circuit-core" }
+craft = { workspace = true, features = ["ui", "ui-app", "review", "layers", "automation"] }
+craft-behavior.workspace = true
+craft-theme.workspace = true
+craft-ui = { workspace = true, features = ["app"] }
+craft-review = { workspace = true, features = ["ui"] }
+craft-layers.workspace = true
+craft-automation = { workspace = true, features = ["ui"] }
+egui.workspace = true
+serde_json.workspace = true
