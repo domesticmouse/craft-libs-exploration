@@ -24,6 +24,42 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "craft-libs-app": {
+      "commit": "9a163d11f3524319197749ee0138854cc0762c57",
+      "computedHash": "2f943595f82a2e887eeacd03eb05fca5933581661659b7b73a199b6677ce52ec",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "packs/craft-libs/craft-libs-app/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
+    "craft-libs-automation": {
+      "commit": "9a163d11f3524319197749ee0138854cc0762c57",
+      "computedHash": "b8a2ae8f5c72c0397a7dc32adf4b73f8c358d321c7cd14075ee428250bbf71ca",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "packs/craft-libs/craft-libs-automation/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
+    "craft-libs-canvas": {
+      "commit": "9a163d11f3524319197749ee0138854cc0762c57",
+      "computedHash": "725b3a95ef2daf181811b98d5e7f400244019b1268fa530e527c7a1ccd88eed8",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "packs/craft-libs/craft-libs-canvas/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
+    "craft-libs-data-ui": {
+      "commit": "9a163d11f3524319197749ee0138854cc0762c57",
+      "computedHash": "021725d7788fdb24656621a31c3fe4d5160a61ef02616763ad990ebe90f67193",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "packs/craft-libs/craft-libs-data-ui/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
     "describe-schematic-pdf": {
       "commit": "4d86aebc8a9e1a253461ee2e894091a8b3cc9db8",
       "computedHash": "63c44c5b574cacfa6a338eb43fde3f89a0dd2b0a19d3042e40834e7c48f5e06e",

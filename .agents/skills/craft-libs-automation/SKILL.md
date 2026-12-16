@@ -11,6 +11,19 @@ description: >-
 
 Pattern for exposing a uniform, `Effect`-tagged command surface across a `craft-libs` GUI, companion `<app>-cli`, and optional `craft-mcp-server`.
 
+## Prerequisites & Tool Audit
+
+Before compiling or testing a `craft-libs` workspace, confirm Rust (`>= 1.95`) and Cargo are installed and on `PATH`:
+
+```sh
+rustc --version
+cargo --version
+```
+
+- **Rust & Cargo (`rustup`)**: Requires **Rust >= 1.95** (Edition 2024, Cargo resolver 3). If missing or older, install or update via `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` (or `rustup update stable`).
+- **Shell configuration**: Add `export PATH="$HOME/.cargo/bin:$PATH"` (or `source "$HOME/.cargo/env"`) to `~/.zshrc` (macOS/zsh) or `~/.bashrc` (bash), reload with `source ~/.zshrc`, and re-verify `rustc --version`.
+- **Workspace setup**: See [`craft-libs-app`](../craft-libs-app/SKILL.md) for the required `[patch.crates-io]` `egui`/`winit` fork pins.
+
 ## 1. Crate Split
 
 Keep three cleanly separated crates:
@@ -37,7 +50,7 @@ let channel = ControlChannel::new(rx);
 ```
 
 - **Keep `listening: Listening` alive** on the app struct; dropping it stops the accept loop.
-- **Discovery file**: Write `{ "addr", "token", "pid" }` to a known path with `0o600` permissions on Unix, and remove it in both `ShellApp::close_requested` and `Drop`.
+- **Discovery file**: Write `{ "addr", "token", "pid" }` to a known path atomically (write to a temp file created with `OpenOptionsExt::mode(0o600)` on Unix, then rename into place so the token is never briefly world-readable or partially written), and remove it in `Drop` and in `ShellApp::close_requested` **only when returning `CloseDecision::Close`**.
 - **Drain in `ShellApp::logic(ctx)`** (not `ui()`, so it runs even when minimized/unfocused):
 
 ```rust

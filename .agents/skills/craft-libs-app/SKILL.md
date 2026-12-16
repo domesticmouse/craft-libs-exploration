@@ -13,11 +13,25 @@ description: >-
 
 Battle-tested patterns and gotchas for consuming `storytold/craft-libs` from an external Rust workspace on macOS.
 
+## Prerequisites & Tool Audit
+
+Before scaffolding or compiling a `craft-libs` workspace, confirm Rust (`>= 1.95`), Cargo, and macOS Xcode Command Line Tools are installed and on `PATH`:
+
+```sh
+rustc --version
+cargo --version
+xcode-select -p
+```
+
+- **Rust & Cargo (`rustup`)**: Requires **Rust >= 1.95** (Edition 2024, Cargo resolver 3). If missing or older, install or update via `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` (or `rustup update stable`).
+- **Shell configuration**: Add `export PATH="$HOME/.cargo/bin:$PATH"` (or `source "$HOME/.cargo/env"`) to `~/.zshrc` (macOS/zsh) or `~/.bashrc` (bash), reload with `source ~/.zshrc`, and re-verify `rustc --version`.
+- **macOS Command Line Tools**: If `xcode-select -p` fails, install via `xcode-select --install`.
+
 ## 1. Cargo Workspace Setup & Mandatory Patches
 
 `craft-libs` is git-only (not on crates.io), requires **Rust >= 1.95**, **Edition 2024**, and **Cargo resolver 3**. Pin every `craft-*` dependency to the **exact same `rev`** so types never duplicate across crates.
 
-Because Cargo ignores `[patch.crates-io]` in transitive dependencies, every external workspace using `craft-ui` **must** replicate these patches in its root `Cargo.toml` (match the revisions in `craft-libs`'s root `Cargo.toml`):
+Because Cargo ignores `[patch.crates-io]` in transitive dependencies, every external workspace using `craft-ui` **must** replicate these patches in its root `Cargo.toml` (resolve `<CRAFT_REV>` with `git ls-remote https://github.com/storytold/craft-libs.git HEAD` and copy the matching `<EGUI_REV>` and `<WINIT_REV>` from `craft-libs`'s root `Cargo.toml`):
 
 ```toml
 [workspace]
@@ -108,7 +122,7 @@ env.mode = craft_theme::Mode::Dark.into();
 4. **Docking with `SplitArea` + `DockGroup` (`craft-ui-panels`, re-exported by `craft-ui`)**:
    - Build a `craft_behavior::dock::Layout<Pane>` tree with `Node::split(Axis, SplitSize, first, second)` and `Node::tabs(vec![...], 0)`.
    - `FrameRules::new(&limits)` takes a closure `let limits = |_: &Pane| SizeLimits::at_least(egui::vec2(200.0, 140.0));` (not a bare `SizeLimits`).
-   - Pass `Bind::bound(&mut layout_copy)` and a `dock_revision: u128` to `SplitArea::new("Dock", bind, FrameRules::new(&limits), revision).show(ui, |ui, body| { ... })`. Whenever `layout_copy != self.dock_layout`, store it and increment `dock_revision`. Handle double-click divider reset via `area.output.reset.is_some()`.
+   - Pass `craft_ui::contract::Bind::bound(&mut layout_copy)` and a `dock_revision: u128` to `SplitArea::new("Dock", bind, FrameRules::new(&limits), revision).show(ui, |ui, body| { ... })`. Whenever `layout_copy != self.dock_layout`, store it and increment `dock_revision`. Handle double-click divider reset via `area.output.reset.is_some()`.
    - `body.group_frames::<Pane>()` yields `(anchor: Pane, rect: egui::Rect)` tuples (where `anchor` is the first pane of each tab group). Track the active tab per group on your app struct, render each group with `DockGroup::new(anchor, Titles::from_content(titles), active.key()).show_at(ui, rect, |ui, _| { ... })`, and match `out.output.picked: Option<PanelKey>` against `Pane::key()`.
 5. **egui 0.37 renames**: `egui::SidePanel` is now `egui::Panel::right(...)` / `egui::Panel::left(...)` with `.default_size()` / `.min_size()` and `.show(ui, ...)`.
 
@@ -121,7 +135,7 @@ env.mode = craft_theme::Mode::Dark.into();
 - **`LayerSelection::new(layers, active, LayerPart::Pixels)`** (there is no `single()` or `empty()`).
 - **Minimal panel for non-photo tools**: Disable photo-specific chrome with `.blend_rows(false).filter_bar(false).lock_column(false)`.
 - **Handle events**:
-  - `LayersEvent::Toggle(t)` when `t.column == LayerColumn::Visibility`: read `bool` from `t.edit` (`EditEvent::Set { after, .. } | EditEvent::Commit { after, .. } | EditEvent::Update { value, .. }`), iterate `t.rows` matching `LayerRowKey::Layer(key)`.
+  - `LayersEvent::Toggle(t)` when `t.column == LayerColumn::Visibility`: read `bool` from `t.edit` (`EditEvent::Set { after: v, .. } | EditEvent::Commit { after: v, .. } | EditEvent::Update { value: v, .. }`), iterate `t.rows` matching `LayerRowKey::Layer(key)`.
   - `LayersEvent::ShowOnly(LayerRowKey::Layer(key))`: Alt-click eye solo/unsolo.
   - `LayersEvent::Select(sel)`: match `SelectionChange::Set(ids)`, `SelectionChange::Toggle(id)`, `SelectionChange::Clear`.
 

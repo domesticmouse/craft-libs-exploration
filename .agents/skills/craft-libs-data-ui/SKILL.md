@@ -11,6 +11,19 @@ description: >-
 
 Battle-tested patterns and non-obvious API details for `craft-table`, `craft_ui::table`, and `craft-browse`.
 
+## Prerequisites & Tool Audit
+
+Before compiling or testing a `craft-libs` workspace, confirm Rust (`>= 1.95`) and Cargo are installed and on `PATH`:
+
+```sh
+rustc --version
+cargo --version
+```
+
+- **Rust & Cargo (`rustup`)**: Requires **Rust >= 1.95** (Edition 2024, Cargo resolver 3). If missing or older, install or update via `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` (or `rustup update stable`).
+- **Shell configuration**: Add `export PATH="$HOME/.cargo/bin:$PATH"` (or `source "$HOME/.cargo/env"`) to `~/.zshrc` (macOS/zsh) or `~/.bashrc` (bash), reload with `source ~/.zshrc`, and re-verify `rustc --version`.
+- **Workspace setup**: See [`craft-libs-app`](../craft-libs-app/SKILL.md) for the required `[patch.crates-io]` `egui`/`winit` fork pins.
+
 ## 1. Spreadsheet Grids with `craft-table` (`CellGrid`)
 
 Enable `craft-table = { workspace = true, features = ["ui"] }`.

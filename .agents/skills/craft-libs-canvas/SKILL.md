@@ -11,6 +11,19 @@ description: >-
 
 Patterns and non-obvious rendering/lifecycle rules for `craft-ui-canvas` and `craft-review`.
 
+## Prerequisites & Tool Audit
+
+Before compiling or testing a `craft-libs` workspace, confirm Rust (`>= 1.95`) and Cargo are installed and on `PATH`:
+
+```sh
+rustc --version
+cargo --version
+```
+
+- **Rust & Cargo (`rustup`)**: Requires **Rust >= 1.95** (Edition 2024, Cargo resolver 3). If missing or older, install or update via `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` (or `rustup update stable`).
+- **Shell configuration**: Add `export PATH="$HOME/.cargo/bin:$PATH"` (or `source "$HOME/.cargo/env"`) to `~/.zshrc` (macOS/zsh) or `~/.bashrc` (bash), reload with `source ~/.zshrc`, and re-verify `rustc --version`.
+- **Workspace setup**: See [`craft-libs-app`](../craft-libs-app/SKILL.md) for the required `[patch.crates-io]` `egui`/`winit` fork pins.
+
 ## 1. Wiring `Canvas` & Reading `CanvasSpace`
 
 ```rust
@@ -47,12 +60,7 @@ Canvas::new("Workspace Canvas")
 Initialize `CanvasView::new(egui::Rect::NOTHING, center, 1.0)` so `Canvas` auto-fits the document on its first real pass. On that initial/measuring pass, `space.view.rect` can be `Rect::NOTHING` (`min = +inf, max = -inf`). Passing it to `ui.allocate_rect` panics `egui::Layout` (`max_rect is not NaN`). Always guard at the top of the body:
 
 ```rust
-if !canvas_rect.is_positive()
-    || !canvas_rect.min.x.is_finite()
-    || !canvas_rect.min.y.is_finite()
-    || !canvas_rect.max.x.is_finite()
-    || !canvas_rect.max.y.is_finite()
-{
+if !canvas_rect.is_positive() || !canvas_rect.is_finite() {
     return;
 }
 ```
