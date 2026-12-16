@@ -127,7 +127,8 @@ impl ShellApp for SpatialStudioApp {
     }
 
     fn ui(&mut self, ui: &mut Ui) {
-        Panel::right("spatial_inspector_panel")
+        let full = ui.max_rect();
+        let side = Panel::right("spatial_inspector_panel")
             .resizable(true)
             .default_size(330.0)
             .min_size(250.0)
@@ -135,7 +136,10 @@ impl ShellApp for SpatialStudioApp {
                 show_inspector_panel(ui, &mut self.circuit, &mut self.inspector);
             });
 
-        let main_rect = ui.available_rect_before_wrap();
+        let main_rect = egui::Rect::from_min_max(
+            full.min,
+            egui::Pos2::new(side.response.rect.left().max(full.min.x + 200.0), full.max.y),
+        );
         AppShell::new(WindowKey::main())
             .options_bar(true, |_| None, |ui, _, app: &mut SpatialStudioApp| {
                 show_options_bar(ui, app);
