@@ -251,6 +251,10 @@ impl ShellApp for RtsSchematicApp {
                 });
             })
             .show(ui, self);
+
+        if self.nav.camera_target.is_some() {
+            ui.ctx().request_repaint();
+        }
     }
 }
 

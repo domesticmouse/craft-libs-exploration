@@ -37,9 +37,11 @@ fn text_shape(
     pos: Pos2,
     anchor: Align2,
     text: impl Into<String>,
-    font_id: FontId,
+    mut font_id: FontId,
     color: Color32,
 ) -> Shape {
+    // Quantize font size to 0.5 pt increments to prevent glyph-atlas thrashing during smooth zooms.
+    font_id.size = (font_id.size * 2.0).round() * 0.5;
     let galley = ui.fonts_mut(|f| f.layout_no_wrap(text.into(), font_id, color));
     let rect = anchor.anchor_size(pos, galley.size());
     Shape::galley(rect.min, galley, color)
@@ -86,16 +88,20 @@ pub fn update_camera(ctx: &egui::Context, canvas: &mut CanvasState, nav: &mut Na
 
     // Smooth camera glide when jumping to a Functional Block, Unit, or Minimap target
     if let Some(target) = nav.camera_target {
-        let alpha = (1.0 - (-12.0 * dt).exp()).clamp(0.08, 0.45);
+        let alpha = (1.0 - (-14.0 * dt).exp()).clamp(0.06, 0.35);
         canvas.view.center.x += (target.center_x - canvas.view.center.x) * alpha;
         canvas.view.center.y += (target.center_y - canvas.view.center.y) * alpha;
-        let mut done = (target.center_x - canvas.view.center.x).abs() < 1.5
-            && (target.center_y - canvas.view.center.y).abs() < 1.5;
+        let mut done = (target.center_x - canvas.view.center.x).abs() < 1.0
+            && (target.center_y - canvas.view.center.y).abs() < 1.0;
 
         if let Some(target_zoom) = target.zoom {
-            canvas.view.zoom += (target_zoom - canvas.view.zoom) * alpha;
-            if (target_zoom - canvas.view.zoom).abs() > 0.005 {
-                done = false;
+            if (target_zoom - canvas.view.zoom).abs() > 0.002 {
+                // Log-space zoom interpolation avoids asymmetric acceleration and jitter
+                let ratio = (target_zoom / canvas.view.zoom.max(0.05)).powf(alpha);
+                canvas.view.zoom *= ratio;
+                if (target_zoom - canvas.view.zoom).abs() > 0.003 {
+                    done = false;
+                }
             }
         }
 

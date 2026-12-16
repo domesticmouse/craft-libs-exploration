@@ -721,6 +721,7 @@ fn show_command_grid(
 
                     if ui.add(btn).on_hover_text(&block.subtitle).clicked() {
                         nav.focus_block(circuit, &block.id, canvas.last_viewport_size);
+                        ui.ctx().request_repaint();
                     }
                     if idx % 3 == 2 {
                         ui.end_row();
