@@ -127,20 +127,20 @@ impl ShellApp for SpatialStudioApp {
     }
 
     fn ui(&mut self, ui: &mut Ui) {
+        Panel::right("spatial_inspector_panel")
+            .resizable(true)
+            .default_size(330.0)
+            .min_size(250.0)
+            .show(ui, |ui| {
+                show_inspector_panel(ui, &mut self.circuit, &mut self.inspector);
+            });
+
         AppShell::new(WindowKey::main())
             .options_bar(true, |_| None, |ui, _, app: &mut SpatialStudioApp| {
                 show_options_bar(ui, app);
             })
             .body_label("Spatial Schematic Canvas")
             .body(|ui, _, app: &mut SpatialStudioApp| {
-                Panel::right("spatial_inspector_panel")
-                    .resizable(true)
-                    .default_size(330.0)
-                    .min_size(250.0)
-                    .show(ui, |ui| {
-                        show_inspector_panel(ui, &mut app.circuit, &mut app.inspector);
-                    });
-
                 show_schematic_canvas(ui, &mut app.circuit, &mut app.canvas);
             })
             .show(ui, self);
