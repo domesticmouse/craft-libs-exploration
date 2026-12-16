@@ -56,6 +56,8 @@ fn logic(&mut self, ctx: &egui::Context) {
 }
 ```
 
+- **Coordinating with `craft-platform::watch::FileWatch`**: When a live `ControlChannel` command mutates a watched file on disk (`Effect::Files`), call `watch.known_now(doc_key, &path)` right after settling so FSEvents does not double-reload the CLI's own write. Conversely, `--headless` CLI writes bypass `ControlChannel` and are picked up automatically by the GUI's `FileWatch`.
+
 `serve_with` calls `host.repaint_in(ViewportId::ROOT, -1.0)` on every incoming request, waking the macOS event loop immediately (typical CLI-to-GUI round-trip is **3–12 ms**).
 
 ## 3. Companion CLI with Challenge-Response Auth & Headless Fallback

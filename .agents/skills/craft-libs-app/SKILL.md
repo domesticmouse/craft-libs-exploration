@@ -3,8 +3,9 @@ name: craft-libs-app
 description: >-
   Scaffold and build native macOS desktop apps on storytold/craft-libs (Cargo workspace
   patches, ShellApp/AppShell lifecycle, theming, SplitArea/DockGroup docking, multi-pass
-  ID-clash prevention, and craft-layers). Use when creating a craft-libs Cargo.toml,
-  wiring ShellApp/AppShell/SplitArea/DockGroup, fixing craft-ui theme/resize/panel
+  ID-clash prevention, craft-layers, craft-platform FileWatch FSEvents live reload, and
+  craft-text scope/FindPattern). Use when creating a craft-libs Cargo.toml, wiring
+  ShellApp/AppShell/SplitArea/DockGroup/FileWatch, fixing craft-ui theme/resize/panel
   layout or widget-ID-clash bugs, or implementing craft-layers LayerTree.
 ---
 
@@ -106,8 +107,9 @@ env.mode = craft_theme::Mode::Dark.into();
      ```
 4. **Docking with `SplitArea` + `DockGroup` (`craft-ui-panels`, re-exported by `craft-ui`)**:
    - Build a `craft_behavior::dock::Layout<Pane>` tree with `Node::split(Axis, SplitSize, first, second)` and `Node::tabs(vec![...], 0)`.
+   - `FrameRules::new(&limits)` takes a closure `let limits = |_: &Pane| SizeLimits::at_least(egui::vec2(200.0, 140.0));` (not a bare `SizeLimits`).
    - Pass `Bind::bound(&mut layout_copy)` and a `dock_revision: u128` to `SplitArea::new("Dock", bind, FrameRules::new(&limits), revision).show(ui, |ui, body| { ... })`. Whenever `layout_copy != self.dock_layout`, store it and increment `dock_revision`. Handle double-click divider reset via `area.output.reset.is_some()`.
-   - Inside `body.group_frames::<Pane>()`, render each group with `DockGroup::new(anchor, Titles::from_content(titles), active.key()).show_at(ui, rect, |ui, _| { ... })` and read tab clicks from `out.output.picked: Option<PanelKey>`.
+   - `body.group_frames::<Pane>()` yields `(anchor: Pane, rect: egui::Rect)` tuples (where `anchor` is the first pane of each tab group). Track the active tab per group on your app struct, render each group with `DockGroup::new(anchor, Titles::from_content(titles), active.key()).show_at(ui, rect, |ui, _| { ... })`, and match `out.output.picked: Option<PanelKey>` against `Pane::key()`.
 5. **egui 0.37 renames**: `egui::SidePanel` is now `egui::Panel::right(...)` / `egui::Panel::left(...)` with `.default_size()` / `.min_size()` and `.show(ui, ...)`.
 
 ## 4. Integrating `craft-layers` (`LayersPanel`)
@@ -122,3 +124,28 @@ env.mode = craft_theme::Mode::Dark.into();
   - `LayersEvent::Toggle(t)` when `t.column == LayerColumn::Visibility`: read `bool` from `t.edit` (`EditEvent::Set { after, .. } | EditEvent::Commit { after, .. } | EditEvent::Update { value, .. }`), iterate `t.rows` matching `LayerRowKey::Layer(key)`.
   - `LayersEvent::ShowOnly(LayerRowKey::Layer(key))`: Alt-click eye solo/unsolo.
   - `LayersEvent::Select(sel)`: match `SelectionChange::Set(ids)`, `SelectionChange::Toggle(id)`, `SelectionChange::Clear`.
+
+## 5. File Watching & Live Reload (`craft-platform`)
+
+Enable `craft-platform` with `features = ["watch-events"]` (FSEvents on macOS via `notify`) plus `craft-host` for `Wake`:
+
+```rust
+use craft_host::Wake;
+use craft_platform::watch::{FileWatch, ReadPolicy};
+use std::sync::Arc;
+
+let wake_ctx = ctx.clone();
+let mut watch = FileWatch::new(Wake::new(move || wake_ctx.request_repaint()))
+    .read(ReadPolicy::Whole { tail: 0, complete: Arc::new(|_| true) });
+watch.known_now(doc_key, &path);
+watch.set([(doc_key, path.clone())]);
+```
+
+- **Drain in `ShellApp::logic(ctx)`**: call `watch.set(...)` (allocates nothing when unchanged) and `watch.take_changes()`. `FileWatch` watches the parent folder (so atomic write-and-rename saves are caught), debounces bursts (`SETTLE = 40 ms`), and wakes the UI thread immediately via `Wake`.
+- **Suppress self-echo**: call `watch.known_now(doc_key, &path)` right after initial load and right after every in-app save or programmatic write-back so your own writes never trigger a spurious external reload.
+- **Dirty-buffer conflicts**: if the app holds unsaved in-memory edits when `take_changes()` yields new disk bytes, surface a non-destructive conflict prompt (`Reload from Disk` vs `Keep Buffer & Overwrite`) rather than silently clobbering either side.
+
+## 6. `craft-text` Scope & `FindPattern`
+
+- **`craft-text` is a canvas/document typography engine, not a code editor**: its `TextEditor` handles canvas text frames, line-breaking, bidi, and spellcheck—not syntax-highlighted IDE editing. For code/DSL files, keep a git-friendly file on disk edited by external editors/agents and live-reload it in your `craft-libs` visual surfaces via `FileWatch` rather than building a code editor inside `egui::TextEdit`.
+- **Linear-time search (`features = ["find"]`)**: `craft_text::find::{FindOptions, FindPattern}` compiles plain, case-sensitive, wildcard, or regex queries (`FindPattern::compile(query, &opts)`) and searches with `pattern.find_all(line, limit)` without catastrophic backtracking.

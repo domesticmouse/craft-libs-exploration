@@ -38,7 +38,7 @@ Canvas::new("Workspace Canvas")
 ```
 
 - **Read `CanvasSpace` from `&body.env`**: `canvas_space` takes `&EnvView<'_>` (the second closure parameter `body.env`), not `&mut Ui`.
-- **Coordinate conversion**: `view.to_screen(Point::new(x, y))` maps document coordinates to screen `Pos2`; `view.to_doc(screen_pos)` maps screen `Pos2` back to document `kurbo::Point`.
+- **Coordinate conversion & zoom**: `view.to_screen(Point::new(x, y))` maps document coordinates to screen `Pos2`; `view.to_doc(screen_pos)` maps screen `Pos2` back to document `kurbo::Point`. Read zoom factor from `view.zoom as f32` (`CanvasView` has `zoom`, not `scale`).
 - **Borrow-splitting `state.view`**: Because `Bind::bound(&mut state.view)` borrows `state.view` across `.show(...)`, borrow other fields of `state` (`drag`, toggles) separately before `.show(...)`, and accumulate any custom `pan_delta: Option<Vec2>` to apply to `state.view.center` immediately after `.show(...)` returns.
 
 ## 2. Critical Rendering Rules (Avoid Blank Canvases & Startup Panics)
